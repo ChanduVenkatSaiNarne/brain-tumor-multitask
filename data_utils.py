@@ -79,6 +79,34 @@ def patient_split(patients, seed=42):
     return train, rest[v], rest[t]
 
 
+def cv_splits(patients, labels, k=5, mode="patient", seed=42, val_frac=0.176):
+    """Yield (fold, train, val, test) index arrays for k-fold cross-validation.
+
+    mode="patient": every patient's slices stay in ONE part (correct, leakage-free).
+    mode="slice":   slices are split at random, so neighbouring slices of the same patient can sit in
+                    training and test at once. This is the common but flawed protocol; it is included only to
+                    measure how much it inflates the scores.
+    Folds are stratified by tumour type. val_frac 0.176 of the remaining data = 15 % of the whole dataset.
+    """
+    from sklearn.model_selection import (GroupShuffleSplit, StratifiedGroupKFold, StratifiedKFold,
+                                         train_test_split)
+    idx = np.arange(len(patients))
+    if mode == "patient":
+        folds = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=seed).split(idx, labels, groups=patients)
+    elif mode == "slice":
+        folds = StratifiedKFold(n_splits=k, shuffle=True, random_state=seed).split(idx, labels)
+    else:
+        raise ValueError("mode must be 'patient' or 'slice'")
+    for fold, (rest, test) in enumerate(folds, 1):
+        if mode == "patient":
+            t, v = next(GroupShuffleSplit(1, test_size=val_frac, random_state=seed + fold)
+                        .split(rest, groups=patients[rest]))
+            train, val = rest[t], rest[v]
+        else:
+            train, val = train_test_split(rest, test_size=val_frac, random_state=seed + fold, stratify=labels[rest])
+        yield fold, train, val, test
+
+
 def keep_largest_component(prob, threshold=0.5):
     """Remove small stray blobs: keep the largest connected tumour region (each slice has one tumour)."""
     binary = (prob > threshold).astype(np.uint8)

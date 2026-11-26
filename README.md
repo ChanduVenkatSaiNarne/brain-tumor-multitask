@@ -18,8 +18,9 @@ One PyTorch model that **outlines the tumour** and **predicts its type** on 2D b
 | File | Purpose |
 |---|---|
 | `model.py` | v2 pretrained U-Net++ and v1 multi-task U-Net; checkpoint loading; prediction with flip TTA |
-| `data_utils.py` | Loading Figshare `.mat` files or your own images, patient-level split, metrics |
+| `data_utils.py` | Loading Figshare `.mat` files or your own images, patient-level split, k-fold splits by patient or by slice, metrics |
 | `train_tumor.py` | Training and test evaluation |
+| `cv_tumor.py` | 5-fold cross-validation and the patient-vs-slice leakage experiment |
 | `colab_train_tumor.ipynb` | Run everything in Google Colab |
 | `setup_windows.ps1` | One-time Windows setup (virtual environment + PyTorch with GPU) |
 | `.vscode/` | Ready-made VS Code run configurations |
@@ -162,6 +163,24 @@ What this shows:
 - **Glioma outlines are the hardest** (Dice 0.59). Gliomas grow into the surrounding brain and have unclear edges on T1-contrast MRI, so the expert outline itself is harder to reproduce.
 - The large spread (± 0.29) comes from small tumour areas on edge slices, where a few pixels of error give a very low Dice.
 - Training Dice reached 0.94 while test Dice is 0.74, so outline quality is limited by overfitting on about 2,150 training slices. v2 (pretrained encoder, stronger augmentation, per-slice Dice loss) was built to close this gap; see the comparison above.
+
+## Cross-validation and the leakage experiment (in progress)
+
+A single test split of 35 patients leaves a lot of uncertainty, and many papers on this dataset split **by slice**. `cv_tumor.py` measures both effects:
+
+| Protocol | What it does | Purpose |
+|---|---|---|
+| `--split patient` | 5 folds; all slices of a patient stay in one fold | Leakage-free estimate, reported as mean ± SD |
+| `--split slice` | 5 folds; slices shuffled individually, so the same patient can be in training and test | Reproduces the common flawed protocol |
+
+The difference between the two is the score inflation caused by slice-level splitting. Folds are stratified by tumour type, and finished folds are skipped when the command is rerun (useful after a Colab disconnect).
+
+```bash
+python cv_tumor.py --figshare-dir DATA --out cv --split both --epochs 40
+python cv_tumor.py --out cv --summary-only        # cv/cv_summary.json and cv/cv_summary.csv
+```
+
+Results will be added here once all folds have run.
 
 ## Note on results
 
