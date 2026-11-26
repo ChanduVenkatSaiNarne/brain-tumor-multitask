@@ -1,0 +1,15 @@
+v1: multi-task U-Net trained from scratch (Colab T4)
+Output of notebook section 7, as reported on 2026-11-13.
+
+Epoch  82 | early stopping (no improvement for 20 epochs)
+Test patients: 35  |  test slices: 454
+Dice (mask):   0.740 ± 0.294
+   meningioma  0.858
+   glioma      0.590
+   pituitary   0.875
+Accuracy:      0.938
+Macro-F1:      0.923
+Confusion matrix (rows = true, cols = predicted): ['meningioma', 'glioma', 'pituitary']
+    [71, 12, 0]
+    [13, 196, 1]
+    [2, 0, 159]
